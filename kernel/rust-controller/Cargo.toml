@@ -1,0 +1,19 @@
+[package]
+name = "nintendont-controller-bridge"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-2.0-only"
+publish = false
+
+[workspace]
+
+[lib]
+crate-type = ["staticlib"]
+
+[dependencies]
+ogc-controller-protocol = { path = "../../../libogc-rs/crates/services/ogc-controller-protocol" }
+
+[profile.release]
+panic = "abort"
+opt-level = "s"
+codegen-units = 1

@@ -24,6 +24,9 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 #include "hidmem.h"
 #include "usb.h"
 #include "HID_controllers.h"
+#ifdef NIN_RUST_CONTROLLERS
+#include "rust_controller.h"
+#endif
 
 #include <stdlib.h>
 #include "ff_utf8.h"
@@ -53,6 +56,9 @@ static u32 bEndpointAddressController = 0;
 static u32 bEndpointAddressKeyboard = 0;
 static u32 wMaxPacketSize = 0;
 static u32 MemPacketSize = 0;
+#ifdef NIN_RUST_CONTROLLERS
+static volatile s32 HIDControllerReadResult = -1;
+#endif
 static u8 *Packet = (u8*)NULL;
 
 static u32 RumbleType = 0;
@@ -650,6 +656,10 @@ static u32 HIDAlarm()
 	while(1)
 	{
 		mqueue_recv(hidqueue, &msg, 0);
+#ifdef NIN_RUST_CONTROLLERS
+        if(msg == hidreadcontrollermsg)
+            HIDControllerReadResult = (s32)msg->result;
+#endif
 		mqueue_ack(msg, 0);
 		if(msg == hidreadcontrollermsg)
 			hidread = 1;
@@ -829,6 +839,23 @@ ctrlrumblerepeat:
 void HIDIRQRead()
 {
 	u8 controllerNumber;
+#ifdef NIN_RUST_CONTROLLERS
+    if(HID_CTRL->VID == 0x057e && HID_CTRL->PID == 0x0337 &&
+        HID_CTRL->MultiIn == 3 && HID_CTRL->MultiInValue == 9)
+    {
+        s32 actual = HIDControllerReadResult;
+        if(Packet && actual == (s32)NIN_RUST_GC_REPORT_BYTES &&
+            wMaxPacketSize >= NIN_RUST_GC_REPORT_BYTES)
+        {
+            unsigned int written;
+            sync_before_read_align32(Packet, NIN_RUST_GC_REPORT_BYTES);
+            written = nin_stage_gc_input(Packet, actual, wMaxPacketSize, HID_Packet);
+            if(written)
+                sync_after_write_align32(HID_Packet, written);
+        }
+        goto dohidirqread;
+    }
+#endif
 
 	switch( HID_CTRL->MultiIn )
 	{

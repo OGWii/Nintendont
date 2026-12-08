@@ -37,6 +37,10 @@ PHDRS
 
 SECTIONS
 {
+    /* The kernel has no unwinder. Keep EHABI orphan sections out of its
+       fixed code/data layout (Rust panic=abort also cannot unwind). */
+    /DISCARD/ : { *(.ARM.exidx .ARM.exidx.* .ARM.extab .ARM.extab.*) }
+
 	.init (0x12F00000) : AT( 0x12F00000 )
 	{
 		*(.init)
